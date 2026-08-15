@@ -9,7 +9,7 @@ Toda la planificación inicial y los diagramas estructurales se encuentran en lo
 ## 🛠️ Stack Tecnológico
 * **Core:** Java, Spring Boot
 * **Base de Datos:** Spring Boot, SQL
-* **Otros:** (Añade herramientas de testing o dependencias clave)
+* **Otros:** ...
 
 ## 🚀 Instalación y Ejecución
 
