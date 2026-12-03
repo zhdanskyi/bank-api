@@ -1,0 +1,41 @@
+%% ============================================================
+%% DIAGRAMA 11 · ROLES Y PERMISOS — MATRIZ VISUAL
+%% Fuente: sección 05 del documento maestro
+%% ============================================================
+flowchart TB
+
+  classDef roleCliente fill:#4a7ba6,stroke:#2c5170,color:#fff,font-weight:bold
+  classDef roleAdmin fill:#a33324,stroke:#6e2118,color:#fff,font-weight:bold
+  classDef allowed fill:#3d5a3d,stroke:#274027,color:#fff
+  classDef denied fill:#eee,stroke:#999,color:#999
+  classDef unknown fill:#fff,stroke:#c9622d,color:#c9622d,stroke-dasharray:3 3
+
+  CLIENTE["👤 CLIENTE"]:::roleCliente
+  ADMIN["👤 ADMIN"]:::roleAdmin
+
+  subgraph PERMS["Matriz de permisos"]
+    direction TB
+    P1["Login  →  ✓ CLIENTE · ✓ ADMIN"]:::allowed
+    P2["Ver cuentas propias  →  ✓ CLIENTE · ✓ ADMIN"]:::allowed
+    P3["Ver saldo propio  →  ✓ CLIENTE · ✓ ADMIN"]:::allowed
+    P4["Ver historial propio  →  ✓ CLIENTE · ✓ ADMIN"]:::allowed
+    P5["Transferir dinero propio  →  ✓ CLIENTE · ✓ ADMIN"]:::allowed
+    P6["Logout  →  ✓ CLIENTE · ✓ ADMIN"]:::allowed
+    P7["Consultar mercados [PROPUESTA]  →  ✓ CLIENTE · ✓ ADMIN"]:::allowed
+    P8["Ver cuentas de otros usuarios  →  ✗ CLIENTE · ⚠ ADMIN (NO DEFINIDO)"]:::unknown
+    P9["Gestionar usuarios (alta/baja)  →  ✗ CLIENTE · ⚠ ADMIN (NO DEFINIDO)"]:::unknown
+    P10["Ver todas las transacciones del sistema  →  ✗ CLIENTE · ⚠ ADMIN (NO DEFINIDO)"]:::unknown
+  end
+
+  CLIENTE --> PERMS
+  ADMIN --> PERMS
+
+  NOTE["⚠ El claim 'roles' existe en el JWT (RF-003),<br/>pero ningún documento original define<br/>permisos diferenciados de ADMIN.<br/>Marcado NO DEFINIDO EN DOCUMENTACIÓN — ver C-05."]:::unknown
+  PERMS --> NOTE
+
+  subgraph LEY["🔑 LEYENDA"]
+    direction LR
+    LOK["✓ Permitido (definido)"]:::allowed
+    LNO["✗ No permitido"]:::denied
+    LUNK["⚠ No definido en la documentación"]:::unknown
+  end

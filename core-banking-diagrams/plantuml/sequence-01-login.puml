@@ -1,0 +1,70 @@
+@startuml sequence-01-login
+title Sequence 01 · Login  [UC-001 · RF-001/002/003 · RB-006/007/008]
+skinparam sequenceMessageAlign center
+skinparam backgroundColor #FFFFFF
+skinparam participant {
+  BackgroundColor<<frontend>> #4a7ba6
+  FontColor<<frontend>> white
+  BackgroundColor<<api>> #8a5fa8
+  FontColor<<api>> white
+  BackgroundColor<<backend>> #6b7a4f
+  FontColor<<backend>> white
+  BackgroundColor<<database>> #c9a227
+  FontColor<<database>> black
+  BackgroundColor<<security>> #a33324
+  FontColor<<security>> white
+}
+
+actor "USER" as U
+participant "FRONTEND\n(LoginPage)" as FE <<frontend>>
+participant "API GATEWAY\n(rate limit 10/min)" as GW <<api>>
+participant "AuthController" as CTRL <<backend>>
+participant "AuthService" as SVC <<backend>>
+participant "UserRepository" as REPO <<backend>>
+database "PostgreSQL" as DB <<database>>
+database "Redis" as REDIS <<security>>
+
+U -> FE : elige método (DNIe simulado / Google)
+FE -> GW : POST /api/v1/auth/login\n(certificado mTLS o token OAuth2)
+GW -> GW : ¿supera 10 req/min? [RB-008]
+
+alt limite excedido
+  GW --> FE : ✗ 429 TOO_MANY_REQUESTS
+  FE --> U : toast "demasiados intentos"
+else dentro del limite
+  GW -> CTRL : reenvía petición
+  CTRL -> SVC : login(credenciales)
+  SVC -> SVC : validar certificado / token OAuth2
+
+  alt credenciales inválidas
+    SVC --> CTRL : CredencialesInvalidasException
+    CTRL --> FE : ✗ 401 Unauthorized
+    FE --> U : "credenciales incorrectas"
+  else credenciales válidas
+    SVC -> REPO : findByNif(nif) / findByEmail(email)
+    REPO -> DB : SELECT * FROM users WHERE ...
+    DB --> REPO : User | null
+
+    alt usuario no existe
+      REPO --> SVC : null
+      SVC --> CTRL : UsuarioNoEncontradoException
+      CTRL --> FE : ✗ 401 Unauthorized
+      FE --> U : "usuario no registrado"
+    else usuario existe
+      REPO --> SVC : User
+      SVC -> SVC : generar JWT\n(userId, roles, exp 15min, jti) [RF-003]
+      SVC --> CTRL : LoginResponseDTO(jwt)
+      CTRL --> GW : ✓ 200 OK + JWT
+      GW --> FE : ✓ 200 OK + JWT
+      FE -> FE : guardar JWT en memoria\n(nunca localStorage)
+      FE --> U : sesión iniciada → Dashboard
+    end
+  end
+end
+
+note over REDIS
+  Peticiones posteriores: OncePerRequestFilter
+  valida firma + expiración (RB-006) +
+  blacklist de jti en Redis (RB-007)
+end note
+@enduml

@@ -1,0 +1,39 @@
+%% ============================================================
+%% DIAGRAMA 03 · PÁGINAS Y NAVEGACIÓN DEL FRONTEND
+%% Fuente: sección 09 (tabla de pantallas) del documento maestro
+%% ============================================================
+flowchart TD
+
+  classDef frontend fill:#4a7ba6,stroke:#2c5170,color:#fff,font-weight:bold
+  classDef security fill:#a33324,stroke:#6e2118,color:#fff,font-weight:bold
+  classDef proposal fill:#4a7ba6,stroke:#2c5170,color:#fff,stroke-dasharray: 5 5
+
+  START(["Entrada a la aplicación"]):::security
+  LOGIN["/login<br/>Público<br/><i>Selector DNIe simulado / Google</i>"]:::frontend
+
+  START --> LOGIN
+  LOGIN -->|"credenciales OK<br/>JWT emitido"| GUARD{"¿Ruta protegida?<br/>requiere JWT válido"}:::security
+  LOGIN -.->|"401 credenciales inválidas<br/>429 rate limit"| LOGIN
+
+  GUARD -->|"CLIENTE / ADMIN"| DASH["/dashboard<br/>CLIENTE<br/><i>saldo total, lista de cuentas</i>"]:::frontend
+
+  DASH --> ACC["/accounts/:id<br/>CLIENTE<br/><i>detalle + historial paginado</i>"]:::frontend
+  DASH --> MKT["/market [PROPUESTA]<br/>CLIENTE<br/><i>cotización + watchlist</i>"]:::proposal
+
+  ACC --> TRANSF["/accounts/:id/transfer<br/>CLIENTE<br/><i>formulario de transferencia</i>"]:::frontend
+  TRANSF -->|"✓ 200 OK"| CONFIRM["Confirmación de transferencia<br/><i>vuelve a Dashboard actualizado</i>"]:::frontend
+  TRANSF -.->|"✗ 400 saldo insuficiente<br/>✗ 429 rate limit"| TRANSF
+
+  ACC --> HIST["/accounts/:id/transactions<br/>CLIENTE<br/><i>tabla paginada, fechas/EUR</i>"]:::frontend
+
+  DASH -->|"logout"| LOGOUT["POST /auth/logout<br/>invalida jti en Redis"]:::security
+  LOGOUT --> LOGIN
+
+  GUARD -.->|"sin JWT / expirado / revocado → 401"| LOGIN
+
+  subgraph LEY["🔑 LEYENDA"]
+    direction LR
+    L1["Página accesible"]:::frontend
+    L5["Punto de control de seguridad"]:::security
+    L6["Página propuesta (opcional)"]:::proposal
+  end

@@ -1,0 +1,48 @@
+%% ============================================================
+%% DIAGRAMA 15 · MAPA DE DEPENDENCIAS
+%% Fuente: sección 20 (matriz) del documento maestro
+%% "Si modifico X, ¿qué partes pueden verse afectadas?"
+%% Lectura: una flecha A --> B significa "A depende de B"
+%% (si cambia B, hay que revisar A)
+%% ============================================================
+flowchart LR
+
+  classDef frontend fill:#4a7ba6,stroke:#2c5170,color:#fff,font-weight:bold
+  classDef api fill:#8a5fa8,stroke:#5c3d75,color:#fff,font-weight:bold
+  classDef backend fill:#6b7a4f,stroke:#4a5638,color:#fff,font-weight:bold
+  classDef database fill:#c9a227,stroke:#8a6d1a,color:#000,font-weight:bold
+
+  subgraph D1["Cadena de dependencias"]
+    direction LR
+    FE["Frontend<br/>Pages/Components"]:::frontend
+    API["API Gateway<br/>+ Controllers"]:::api
+    SVC["Services<br/>lógica de negocio"]:::backend
+    REPO["Repositories"]:::backend
+    ENT["Entities"]:::database
+    DB[("PostgreSQL")]:::database
+  end
+
+  FE --> API --> SVC --> REPO --> ENT --> DB
+
+  subgraph IMPACT["Ejemplo de propagación de un cambio"]
+    direction TB
+    CHG["Cambio: se añade el campo<br/>Account.dailyLimit"]:::database
+    I1["→ Entity Account<br/>(añadir campo + migración Flyway)"]:::database
+    I2["→ AccountRepository<br/>(sin cambios si usa JPA estándar)"]:::backend
+    I3["→ AccountService / TransferService<br/>(nueva validación de límite,<br/>ver Diagrama 12 RB)"]:::backend
+    I4["→ AccountsController / TransfersController<br/>(sin cambios de firma)"]:::backend
+    I5["→ DTO AccountResponseDTO<br/>(exponer el nuevo campo)"]:::api
+    I6["→ Frontend AccountCard / TransferForm<br/>(mostrar/validar el límite)"]:::frontend
+  end
+
+  CHG --> I1 --> I2 --> I3 --> I4 --> I5 --> I6
+
+  subgraph CROSS["Dependencias transversales"]
+    direction TB
+    SEC["OncePerRequestFilter<br/>(Zero Trust)"]:::api
+    REDIS[("Redis<br/>rate limit + blacklist")]:::database
+  end
+
+  API -.->|"toda petición pasa por"| SEC
+  API -.->|"rate limiting"| REDIS
+  SEC -.->|"revocación"| REDIS

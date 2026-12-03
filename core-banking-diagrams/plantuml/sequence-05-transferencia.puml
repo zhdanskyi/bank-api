@@ -1,0 +1,87 @@
+@startuml sequence-05-transferencia
+title Sequence 05 · Realizar transferencia  [UC-005 · RF-008/009/010 · RB-001..RB-005]
+skinparam sequenceMessageAlign center
+skinparam participant {
+  BackgroundColor<<frontend>> #4a7ba6
+  FontColor<<frontend>> white
+  BackgroundColor<<api>> #8a5fa8
+  FontColor<<api>> white
+  BackgroundColor<<backend>> #6b7a4f
+  FontColor<<backend>> white
+  BackgroundColor<<database>> #c9a227
+  FontColor<<database>> black
+  BackgroundColor<<business>> #c9622d
+  FontColor<<business>> white
+}
+
+actor "USER" as U
+participant "FRONTEND\n(TransferForm)" as FE <<frontend>>
+participant "API GATEWAY\n(rate limit 100/min)" as GW <<api>>
+participant "TransfersController" as CTRL <<backend>>
+participant "TransferService" as SVC <<business>>
+participant "AccountRepository" as ACCR <<backend>>
+participant "TransactionRepository" as TXR <<backend>>
+participant "IdempotencyKeyRepository" as IDR <<backend>>
+database "PostgreSQL" as DB <<database>>
+
+U -> FE : rellena cuenta destino + importe
+FE -> FE : valida formulario (importe > 0)
+FE -> FE : genera idempotency_key (1 vez)
+FE -> GW : POST /api/v1/transfers\nheader Idempotency-Key\nAuthorization: Bearer JWT
+GW -> GW : ¿supera 100 req/min? [RB-009]
+
+alt rate limit excedido
+  GW --> FE : ✗ 429 Too Many Requests
+else dentro del límite
+  GW -> CTRL : TransferRequestDTO
+  CTRL -> SVC : transfer(dto, userId)
+  SVC -> IDR : findByKey(idempotencyKey) [RB-002]
+  IDR -> DB : SELECT * FROM idempotency_keys WHERE key_value = ...
+  DB --> IDR : IdempotencyKey | null
+
+  alt la clave ya existe
+    IDR --> SVC : resultado guardado
+    SVC --> CTRL : ✓ resultado original (sin repetir)
+    CTRL --> FE : ✓ 200 OK (idempotente)
+  else clave nueva
+    SVC -> SVC : validar titularidad, cuentas ACTIVE,\nimporte > 0, saldo suficiente [RB-001, RB-010]
+
+    alt alguna validación falla
+      SVC --> CTRL : excepción de negocio\n(INSUFFICIENT_FUNDS / ACCOUNT_NOT_ACTIVE)
+      CTRL --> FE : ✗ 400 Bad Request
+      FE --> U : muestra el error concreto
+    else validaciones OK
+      SVC -> SVC : BEGIN @Transactional [RB-004]
+      SVC -> ACCR : lock(originId, destId) ordenado\npor ID ascendente [RB-003]
+      ACCR -> DB : SELECT ... FOR UPDATE (PESSIMISTIC_WRITE)
+      SVC -> ACCR : origen.balance -= amount
+      SVC -> ACCR : destino.balance += amount
+      ACCR -> DB : UPDATE accounts SET balance = ...
+      SVC -> TXR : crear Transaction (append-only) [RB-005]
+      TXR -> DB : INSERT INTO transactions ...
+      SVC -> IDR : guardar resultado bajo idempotency_key
+      IDR -> DB : INSERT INTO idempotency_keys ...
+
+      alt error durante el commit
+        DB --> SVC : excepción de BD
+        SVC -> SVC : ROLLBACK completo\n(ningún saldo cambia)
+        SVC --> CTRL : ✗ TRANSFER_FAILED
+        CTRL --> FE : ✗ 500 Internal Server Error
+        FE --> U : "no se pudo completar la transferencia"
+      else commit correcto
+        DB --> SVC : COMMIT OK
+        SVC --> CTRL : ✓ TransferResponseDTO
+        CTRL --> FE : ✓ 200 OK
+        FE --> U : confirmación + saldo actualizado
+      end
+    end
+  end
+end
+
+note over SVC, DB
+  Prueba de estrés (PLAN Semana 4 Día 5): 100 hilos con
+  ExecutorService sobre la misma transferencia. El saldo final
+  debe ser exacto (sin Lost Updates) y la idempotency_key
+  debe evitar duplicados.
+end note
+@enduml

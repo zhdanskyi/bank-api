@@ -1,0 +1,39 @@
+%% ============================================================
+%% DIAGRAMA 12 · REGLAS DE NEGOCIO — CADENA DE DECISIÓN
+%% Fuente: sección 13 (RB-001..RB-010) del documento maestro
+%% ============================================================
+flowchart TD
+
+  classDef business fill:#c9622d,stroke:#8a421e,color:#fff,font-weight:bold
+  classDef decision fill:#fff,stroke:#c9622d,color:#000,font-weight:bold
+  classDef errorNode fill:#a33324,stroke:#6e2118,color:#fff
+  classDef okNode fill:#3d5a3d,stroke:#274027,color:#fff
+
+  START(["Transferencia solicitada"]):::business
+
+  START --> R2{"RB-002<br/>¿idempotency_key<br/>ya usada?"}:::decision
+  R2 -->|"SÍ"| SKIP["✓ Devolver resultado guardado<br/>(no se re-ejecuta nada)"]:::okNode
+  R2 -->|"NO"| R10{"RB-010<br/>¿cuentas origen y<br/>destino ACTIVE?"}:::decision
+
+  R10 -->|"NO"| ERR1["✗ ACCOUNT_NOT_ACTIVE (400)"]:::errorNode
+  R10 -->|"SÍ"| RAMT{"¿Importe > 0?"}:::decision
+
+  RAMT -->|"NO"| ERR2["✗ INVALID_AMOUNT (400)"]:::errorNode
+  RAMT -->|"SÍ"| R1{"RB-001<br/>¿Saldo origen<br/>≥ importe?"}:::decision
+
+  R1 -->|"NO"| ERR3["✗ INSUFFICIENT_FUNDS (400)"]:::errorNode
+  R1 -->|"SÍ"| R3["RB-003<br/>Ordenar locks por ID<br/>ascendente (evita deadlock)"]:::business
+
+  R3 --> R4["RB-004<br/>Ejecutar dentro de<br/>@Transactional (atomicidad)"]:::business
+  R4 --> R5["RB-005<br/>Registrar en Transaction<br/>de forma append-only"]:::business
+  R5 --> EXEC["✓ EXECUTE — saldo actualizado"]:::okNode
+
+  subgraph SESSION["Reglas de sesión (aplicadas antes, a nivel de Gateway/Filter)"]
+    direction TB
+    R6["RB-006 Expiración JWT<br/>(15 min) → 401 TOKEN_EXPIRED"]:::business
+    R7["RB-007 Revocación (blacklist jti)<br/>→ 401 TOKEN_REVOKED"]:::business
+    R8["RB-008 Rate limit login<br/>10 req/min → 429"]:::business
+    R9["RB-009 Rate limit transacciones<br/>100 req/min → 429"]:::business
+  end
+
+  SESSION -.->|"se evalúan antes de llegar<br/>a la lógica de negocio"| START
