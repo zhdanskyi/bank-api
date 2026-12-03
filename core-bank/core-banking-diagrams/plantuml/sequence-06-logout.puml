@@ -1,0 +1,49 @@
+@startuml sequence-06-logout
+title Sequence 06 · Logout / expiración de sesión  [UC-007 · RF-004 · RB-006/007]
+skinparam sequenceMessageAlign center
+skinparam participant {
+  BackgroundColor<<frontend>> #4a7ba6
+  FontColor<<frontend>> white
+  BackgroundColor<<api>> #8a5fa8
+  FontColor<<api>> white
+  BackgroundColor<<backend>> #6b7a4f
+  FontColor<<backend>> white
+  BackgroundColor<<security>> #a33324
+  FontColor<<security>> white
+}
+
+actor "USER" as U
+participant "FRONTEND" as FE <<frontend>>
+participant "API GATEWAY" as GW <<api>>
+participant "AuthController" as CTRL <<backend>>
+participant "AuthService" as SVC <<backend>>
+database "Redis\n(blacklist jti)" as REDIS <<security>>
+
+== Logout explícito ==
+U -> FE : pulsa "Cerrar sesión"
+FE -> GW : POST /api/v1/auth/logout\nAuthorization: Bearer JWT
+GW -> CTRL : (JWT validado)
+CTRL -> SVC : logout(jti)
+SVC -> REDIS : SET blacklist:{jti} = true\nTTL = tiempo restante del token [RF-004]
+REDIS --> SVC : OK
+SVC --> CTRL : ✓
+CTRL --> FE : ✓ 200 OK
+FE -> FE : borra JWT en memoria
+FE --> U : redirige a /login
+
+== Expiración natural (sin acción del usuario) ==
+U -> FE : realiza una acción tras 15+ min
+FE -> GW : petición con JWT expirado
+GW -> GW : OncePerRequestFilter comprueba\nexpiración [RB-006]
+GW --> FE : ✗ 401 TOKEN_EXPIRED
+FE -> FE : borra JWT en memoria
+FE --> U : redirige a /login\n("tu sesión ha caducado")
+
+== Reintento con token revocado ==
+U -> FE : reintenta con el JWT ya invalidado
+FE -> GW : petición con JWT (jti en blacklist)
+GW -> REDIS : ¿jti en blacklist? [RB-007]
+REDIS --> GW : sí
+GW --> FE : ✗ 401 TOKEN_REVOKED
+FE --> U : redirige a /login
+@enduml

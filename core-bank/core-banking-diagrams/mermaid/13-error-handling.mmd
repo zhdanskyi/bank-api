@@ -1,0 +1,58 @@
+%% ============================================================
+%% DIAGRAMA 13 · MAPA GLOBAL DE ERRORES
+%% Fuente: secciones 13 y 16 del documento maestro
+%% Todas las respuestas de error usan formato ProblemDetail (RFC 7807)
+%% gestionado centralizadamente con @ControllerAdvice.
+%% ============================================================
+flowchart TD
+
+  classDef frontend fill:#4a7ba6,stroke:#2c5170,color:#fff,font-weight:bold
+  classDef api fill:#8a5fa8,stroke:#5c3d75,color:#fff,font-weight:bold
+  classDef backend fill:#6b7a4f,stroke:#4a5638,color:#fff,font-weight:bold
+  classDef database fill:#c9a227,stroke:#8a6d1a,color:#000,font-weight:bold
+  classDef errorNode fill:#a33324,stroke:#6e2118,color:#fff,font-weight:bold
+
+  subgraph FEERR["Frontend Errors"]
+    direction TB
+    FE1["Validación de formulario<br/>(cliente) — no llega a enviarse"]:::frontend
+    FE2["Error de red / timeout<br/>→ toast genérico"]:::frontend
+  end
+
+  subgraph APIERR["HTTP / API Errors — @ControllerAdvice"]
+    direction TB
+    E400["400 Bad Request<br/>INSUFFICIENT_FUNDS · ACCOUNT_NOT_ACTIVE<br/>INVALID_AMOUNT · datos inválidos"]:::api
+    E401["401 Unauthorized<br/>TOKEN_EXPIRED · TOKEN_REVOKED<br/>credenciales inválidas"]:::api
+    E403["403 Forbidden<br/>recurso no pertenece al usuario"]:::api
+    E404["404 Not Found<br/>cuenta / transferencia / ticker<br/>no encontrado"]:::api
+    E409["409 Conflict<br/>NIF/email ya registrado ·<br/>ticker ya en watchlist"]:::api
+    E429["429 Too Many Requests<br/>rate limit login/transacciones<br/>RB-008 · RB-009"]:::api
+  end
+
+  subgraph BEERR["Backend Errors — Service Layer"]
+    direction TB
+    BE1["Excepción de negocio<br/>(ej. SaldoInsuficienteException)"]:::backend
+    BE2["Excepción de validación<br/>(Bean Validation)"]:::backend
+  end
+
+  subgraph DBERR["Database Errors"]
+    direction TB
+    DE1["Fallo de commit /<br/>constraint violado"]:::database
+    DE2["Deadlock evitado por diseño<br/>(RB-003, orden de locks)"]:::database
+  end
+
+  subgraph BIZERR["Business Errors — RB-001..RB-010"]
+    direction TB
+    BZ1["INSUFFICIENT_FUNDS"]:::errorNode
+    BZ2["ACCOUNT_NOT_ACTIVE"]:::errorNode
+    BZ3["TRANSFER_FAILED"]:::errorNode
+  end
+
+  DBERR --> DE1 --> BEERR
+  BEERR --> BIZERR
+  BIZERR --> APIERR
+  APIERR -->|"JSON ProblemDetail"| FEERR
+  FEERR --> USER(["Usuario ve un mensaje<br/>claro y accionable"]):::frontend
+
+  E500["500 Internal Server Error<br/>fallo inesperado → ROLLBACK"]:::api
+  DE1 -.-> E500
+  E500 --> FEERR

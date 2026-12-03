@@ -1,0 +1,39 @@
+%% ============================================================
+%% DIAGRAMA 16 · ESTRUCTURA DE CARPETAS DEL PROYECTO [RECOMENDACIÓN]
+%% ⚠ Ningún PDF original define un árbol de carpetas explícito.
+%% Esta estructura se deriva de las capas descritas en la sección 10
+%% del documento maestro (Controller/Service/Repository/DTO/Security)
+%% y se marca íntegramente como RECOMENDACIÓN, no como dato original.
+%% ============================================================
+flowchart TD
+
+  classDef root fill:#2b2420,stroke:#000,color:#fff,font-weight:bold
+  classDef folder fill:#6b7a4f,stroke:#4a5638,color:#fff
+  classDef folderFE fill:#4a7ba6,stroke:#2c5170,color:#fff
+  classDef folderDB fill:#c9a227,stroke:#8a6d1a,color:#000
+  classDef proposal stroke-dasharray:4 4
+
+  ROOT["core-bancario/ [RECOMENDACIÓN]"]:::root
+
+  ROOT --> FE["frontend/"]:::folderFE
+  FE --> FE1["src/pages/  (Login, Dashboard, Account, Transfer, Market)"]:::folderFE
+  FE --> FE2["src/components/  (AccountCard, TransactionTable, TransferForm, Toast)"]:::folderFE
+  FE --> FE3["src/services/  (apiClient.js, authService.js)"]:::folderFE
+  FE --> FE4["src/hooks/ o composables/"]:::folderFE
+  FE --> FE5["src/router/"]:::folderFE
+
+  ROOT --> BE["backend/"]:::folder
+  BE --> BE1["controller/  (AuthController, AccountsController, TransfersController)"]:::folder
+  BE --> BE2["service/  (AuthService, AccountService, TransferService)"]:::folder
+  BE --> BE3["repository/  (UserRepository, AccountRepository, TransactionRepository)"]:::folder
+  BE --> BE4["model/entity/  (User, Account, Transaction, IdempotencyKey)"]:::folder
+  BE --> BE5["dto/  (LoginRequestDTO, TransferRequestDTO, AccountResponseDTO)"]:::folder
+  BE --> BE6["security/  (SecurityConfig, JwtFilter, JwtProvider)"]:::folder
+  BE --> BE7["exception/  (GlobalExceptionHandler, business exceptions)"]:::folder
+
+  ROOT --> DB["database/"]:::folderDB
+  DB --> DB1["migrations/  (Flyway V1__init.sql, V2__...)"]:::folderDB
+
+  ROOT --> GW["gateway/  (Spring Cloud Gateway config, rate limiting)"]:::folder
+  ROOT --> MKT["market-service/  [PROPUESTA] (Python + FastAPI + yfinance)"]:::proposal
+  ROOT --> INFRA["docker-compose.yml + .env.example"]:::folder

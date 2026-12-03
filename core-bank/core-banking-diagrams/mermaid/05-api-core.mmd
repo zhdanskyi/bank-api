@@ -1,0 +1,47 @@
+%% ============================================================
+%% DIAGRAMA 05 · API REST — MÓDULOS AUTH / USERS / ACCOUNTS / TRANSFERS
+%% Fuente: sección 11 (inventario de endpoints) del documento maestro
+%% Todos los endpoints van versionados bajo /api/v1/
+%% ============================================================
+flowchart LR
+
+  classDef api fill:#8a5fa8,stroke:#5c3d75,color:#fff,font-weight:bold
+  classDef proposal fill:#8a5fa8,stroke:#5c3d75,color:#fff,stroke-dasharray:5 5
+
+  subgraph AUTHMOD["🟣 AUTH  ·  AuthController"]
+    direction TB
+    A1["POST /auth/login<br/>mTLS · Público<br/>RF-001 · UC-001<br/>200 · 401 · 429"]:::api
+    A2["GET /auth/login/google<br/>OAuth2 · Público<br/>RF-002 · UC-001<br/>200 · 401"]:::api
+    A3["POST /auth/logout<br/>JWT · CLIENTE<br/>RF-004 · UC-007<br/>200 · 401"]:::api
+    A4["POST /auth/register [PROPUESTO]<br/>Ninguna · Público<br/>RF-013 · UC-008<br/>201 · 400 · 409"]:::proposal
+  end
+
+  subgraph USERMOD["🟣 USERS  ·  [PROPUESTA]"]
+    direction TB
+    U1["GET /users/me [PROPUESTO]<br/>JWT · CLIENTE<br/>200 · 401"]:::proposal
+  end
+
+  subgraph ACCMOD["🟣 ACCOUNTS  ·  AccountsController"]
+    direction TB
+    AC1["GET /accounts<br/>JWT · CLIENTE<br/>RF-005 · UC-002<br/>200 · 401"]:::api
+    AC2["GET /accounts/{id}<br/>JWT · CLIENTE<br/>RF-006 · UC-003<br/>200 · 401 · 403 · 404"]:::api
+    AC3["GET /accounts/{id}/transactions<br/>JWT · CLIENTE · Pageable<br/>RF-007 · UC-004<br/>200 · 401 · 403 · 404"]:::api
+  end
+
+  subgraph TRANSFMOD["🟣 TRANSFERS  ·  TransfersController"]
+    direction TB
+    T1["POST /transfers<br/>JWT · CLIENTE<br/>requiere header Idempotency-Key<br/>RF-008/009/010 · RB-001..003 · UC-005<br/>200 · 400 · 401 · 403 · 409 · 429"]:::api
+    T2["GET /transfers/{id} [PROPUESTO]<br/>JWT · CLIENTE<br/>200 · 401 · 404"]:::proposal
+  end
+
+  GW(["API Gateway<br/>Rate Limiting: 10 req/min login<br/>100 req/min transacciones"]):::api
+  GW --> AUTHMOD
+  GW --> USERMOD
+  GW --> ACCMOD
+  GW --> TRANSFMOD
+
+  subgraph LEY["🔑 LEYENDA"]
+    direction LR
+    L1["Endpoint del PLAN/PRES"]:::api
+    L2["Endpoint PROPUESTO<br/>(no estaba en el original)"]:::proposal
+  end
