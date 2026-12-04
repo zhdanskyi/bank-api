@@ -1,4 +1,4 @@
 package spring.com.spring_initializer.model;
 
-public class Transfer {
+public class IdempotencyKey {
 }
