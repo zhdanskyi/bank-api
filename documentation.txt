@@ -1,0 +1,2 @@
+Used spring boot libraries:
+Lombok, Spring Web, HTTP client, Rest Repositories,PostgreSQL Driver, Spring Boot dev tools, Docker Compose Support,Spring session for JDBC,Spring Security,OAuth2 Resource Server, OAuth2 Autorization server, OAuth2 client. 
