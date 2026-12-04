@@ -1,4 +1,4 @@
 package spring.com.spring_initializer.service;
 
-public class AdminService {
+public class AuthService {
 }
